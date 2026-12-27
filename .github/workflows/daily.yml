@@ -20,6 +20,7 @@ jobs:
           python-version: "3.11"
       - run: pip install akshare==1.18.88
       - run: python build.py
+      - run: python detail.py
       - uses: actions/upload-pages-artifact@v3
         with:
           path: public
