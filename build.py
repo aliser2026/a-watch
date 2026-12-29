@@ -1,4 +1,4 @@
-import time, datetime as dt, pathlib
+import time, datetime as dt, json, pathlib
 from zoneinfo import ZoneInfo
 import akshare as ak
 import pandas as pd
@@ -64,6 +64,12 @@ latest = d["日期"].max()
 d = d[d["日期"] == latest].drop(columns="日期")
 hit = d[d["信号"] != ""].sort_values("量比", ascending=False)
 
+# 给 detail.py 的中间数据，避免它再去解析 index.html
+pathlib.Path("public").mkdir(exist_ok=True)
+pathlib.Path("public/data.json").write_text(json.dumps(
+    {"日期": latest, "异动": hit.to_dict("records"), "全部": d.sort_values("代码").to_dict("records")},
+    ensure_ascii=False), encoding="utf-8")
+
 html = f"""<!doctype html><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>A股观察</title>
@@ -73,5 +79,4 @@ td,th{{border:1px solid #ddd;padding:4px;text-align:left}}input{{width:100%;padd
 <input placeholder="输入代码或名称查询" oninput="for(const r of document.querySelectorAll('tbody tr'))r.hidden=!r.textContent.includes(this.value.trim())">
 <h3>今日异动（{len(hit)}）</h3>{hit.to_html(index=False)}
 <h3>全部股票（{len(d)}）</h3>{d.sort_values("代码").to_html(index=False)}"""
-pathlib.Path("public").mkdir(exist_ok=True)
 pathlib.Path("public/index.html").write_text(html, encoding="utf-8")

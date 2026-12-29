@@ -1,12 +1,14 @@
-import datetime as dt, html, pathlib
-from io import StringIO
+import datetime as dt, html, json, pathlib
 import akshare as ak
 import pandas as pd
 
+COLS = ["代码", "名称", "收盘", "涨跌%", "量比", "信号"]
+data = json.loads(pathlib.Path("public/data.json").read_text(encoding="utf-8"))
+hit = pd.DataFrame(data["异动"], columns=COLS)
+full = pd.DataFrame(data["全部"], columns=COLS)
+day = data["日期"]
 page = pathlib.Path("public/index.html")
-hit, full = pd.read_html(StringIO(page.read_text(encoding="utf-8")), converters={"代码": str})[:2]
 start = (dt.date.today() - dt.timedelta(days=500)).strftime("%Y%m%d")
-day = page.read_text(encoding="utf-8").split("数据日期：")[1][:10]
 
 RULES = {"银行": "银行", "保险": "人保 平安 太保 人寿 新华保险", "券商": "证券 申万宏源 中金公司",
          "稀土": "稀土", "能源电力": "石油 石化 神华 煤 核电 电力 能源 燃气", "有色钢铁": "铜 铝 黄金 钢 锂 钴 钼",
