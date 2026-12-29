@@ -17,7 +17,7 @@ def fetch(page):
         time.sleep(15 * (t + 1))
     return None
 
-rows, complete = [], False
+rows, complete, bad = [], False, 0
 for page in range(1, 101):
     data = fetch(page)
     if data is None:
@@ -25,10 +25,14 @@ for page in range(1, 101):
     if not data:
         complete = True
         break
-    rows += [[x["symbol"], x["name"], float(x["trade"]), float(x["changepercent"])] for x in data]
+    for x in data:
+        try:
+            rows.append([x["symbol"], x["name"], float(x["trade"]), float(x["changepercent"])])
+        except (KeyError, TypeError, ValueError):
+            bad += 1
     time.sleep(2)
 
-print("全部A股:", len(rows), "完整:", complete)
+print("全部A股:", len(rows), "完整:", complete, "字段异常跳过:", bad)
 if not rows:
     raise SystemExit(0)
 
@@ -50,8 +54,10 @@ t.innerHTML=a.slice(0,200).map(r=>`<tr><td>${r[0].slice(2)}</td><td><a href="htt
 q.oninput=m.onchange=show;show()
 </script>"""
 page = page.replace("__DATA__", data).replace("__NOW__", now).replace("__NOTE__", note)
+pathlib.Path("public").mkdir(parents=True, exist_ok=True)
 pathlib.Path("public/all.html").write_text(page, encoding="utf-8")
 
 home = pathlib.Path("public/index.html")
 text = home.read_text(encoding="utf-8")
-home.write_text(text.replace("</h2>", '</h2><p><a href="all.html">查看全部A股 ›</a></p>', 1), encoding="utf-8")
+if "all.html" not in text:
+    home.write_text(text.replace("</h2>", '</h2><p><a href="all.html">查看全部A股 ›</a></p>', 1), encoding="utf-8")

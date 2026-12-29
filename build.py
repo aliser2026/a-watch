@@ -3,16 +3,41 @@ from zoneinfo import ZoneInfo
 import akshare as ak
 import pandas as pd
 
+def retry(fn, tries=3, delay=1.0):
+    """新浪接口偶发返回空内容或非 JSON，重试几次，比直接丢掉整只股票稳"""
+    for i in range(tries):
+        try:
+            return fn()
+        except Exception as e:
+            if i == tries - 1:
+                raise
+            print("重试", i + 1, str(e)[:80])
+            time.sleep(delay * (i + 1))
+
+def pool_300():
+    """新浪成份股页只有 290 个唯一代码（重复 10 行），优先用中证指数官网的 300 只"""
+    try:
+        c = ak.index_stock_cons_csindex(symbol="000300")
+        return pd.DataFrame({"品种代码": c["成分券代码"].astype(str).str.zfill(6),
+                             "品种名称": c["成分券名称"]}).drop_duplicates("品种代码")
+    except Exception as e:
+        print("中证成份股失败，改用新浪:", str(e)[:80])
+        return ak.index_stock_cons(symbol="000300").drop_duplicates("品种代码")[["品种代码", "品种名称"]]
+
 now = dt.datetime.now(ZoneInfo("Asia/Shanghai"))
 START = (now - dt.timedelta(days=200)).strftime("%Y%m%d")
 END = now.strftime("%Y%m%d")
-pool = ak.index_stock_cons(symbol="000300").drop_duplicates("品种代码")
-rows = []
+try:
+    pool = retry(pool_300, tries=4, delay=3)
+except Exception as e:
+    raise SystemExit(f"成份股获取失败，保留原网页：{str(e)[:80]}")
+rows, skipped = [], []
 for c, name in zip(pool["品种代码"], pool["品种名称"]):
     try:
         sym = ("sh" if c.startswith("6") else "sz") + c
-        df = ak.stock_zh_a_daily(symbol=sym, start_date=START, end_date=END, adjust="qfq")
+        df = retry(lambda: ak.stock_zh_a_daily(symbol=sym, start_date=START, end_date=END, adjust="qfq"))
         if len(df) < 62:
+            skipped.append(c)
             continue
         close, vol = df["close"], df["volume"]
         ret = close.pct_change()
@@ -30,7 +55,7 @@ for c, name in zip(pool["品种代码"], pool["品种名称"]):
         print(c, "失败", str(e)[:80])
     time.sleep(0.3)
 
-print("成功:", len(rows))
+print("成功:", len(rows), "数据不足:", len(skipped), skipped[:10])
 if len(rows) < 200:
     raise SystemExit("数据太少，保留原网页")
 
